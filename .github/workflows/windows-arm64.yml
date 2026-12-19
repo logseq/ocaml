@@ -51,6 +51,15 @@ jobs:
             exit 1
           fi
 
+      - name: Inspect generated headers
+        run: |
+          echo "=== m.h size section ==="
+          grep -E "SIZEOF|ARCH_SIXTYFOUR" runtime/caml/m.h || echo "NO MATCHES IN m.h"
+          echo "=== exec.h magic ==="
+          grep -E "EXEC_MAGIC" runtime/caml/exec.h || echo "NO MATCHES IN exec.h"
+          echo "=== file sizes ==="
+          ls -la runtime/caml/m.h runtime/caml/exec.h
+
       - name: Build OCaml
         run: |
           eval $(tools/msvs-promote-path)
