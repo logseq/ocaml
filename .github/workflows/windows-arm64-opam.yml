@@ -55,7 +55,9 @@ jobs:
           export OPAMROOT='D:\opamroot'
           export OPAMYES=1
           opam init -a -y --bare --disable-sandboxing 2>&1 | tail -15
-          opam repository add ocaml-arm64 https://github.com/logseq/opam-overlay.git --rank=1 2>&1 | tail -5
+          # repository add exits 50 when no switch exists yet, despite succeeding
+          opam repository add ocaml-arm64 https://github.com/logseq/opam-overlay.git --rank=1 2>&1 | tail -5 || true
+          ls /cygdrive/d/opamroot/repo/ocaml-arm64/repo 2>/dev/null && echo "overlay registered"
           opam repository list --all 2>&1 | head -8 || true
 
       - name: Probe environment
