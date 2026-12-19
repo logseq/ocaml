@@ -18,11 +18,23 @@ jobs:
         with:
           submodules: true
 
+      - name: Restore Cygwin package cache
+        uses: actions/cache/restore@v4
+        with:
+          path: C:\cygwin-packages
+          key: cygwin-packages-v1
+
       - name: Install Cygwin
         uses: cygwin/cygwin-install-action@v3
         with:
           packages: make,rsync,unzip,diffutils,patch
           install-dir: 'D:\cygwin'
+
+      - name: Save Cygwin package cache
+        uses: actions/cache/save@v4
+        with:
+          path: C:\cygwin-packages
+          key: cygwin-packages-v1
 
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
