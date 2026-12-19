@@ -139,6 +139,20 @@ jobs:
           echo "=== bytecode validation ==="
           ocamlc -o suite_byte.exe suite.ml 2>&1 | tail -5 && ./suite_byte.exe
 
+      - name: Native dynlink (cmxs) validation
+        if: success()
+        run: |
+          export PATH="/cygdrive/c/ocaml-arm64/bin:$PATH"
+          cd /tmp
+          mkdir -p dltest && cd dltest
+          cp "$GITHUB_WORKSPACE/tools/ci/dynlink-test/"*.ml .
+          # host links Registry; plugin references it without embedding
+          ocamlfind ocamlopt -package dynlink -linkpkg -c registry.ml 2>/dev/null || ocamlopt -c registry.ml
+          ocamlopt -c plugin.ml
+          ocamlopt -shared -o plugin.cmxs plugin.cmx 2>&1 | tail -3
+          ocamlopt -o host.exe -I +dynlink dynlink.cmxa registry.cmx dynlink_host.ml 2>&1 | tail -3
+          ./host.exe ./plugin.cmxs
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
