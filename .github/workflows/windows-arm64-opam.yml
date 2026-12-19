@@ -10,6 +10,9 @@ name: Windows ARM64 opam end-to-end
 on:
   push:
     branches: [windows-arm64]
+    paths:
+      - '.github/workflows/windows-arm64-opam.yml'
+      - '.github/workflows/msvs-detect-probe.yml'
   workflow_dispatch:
 
 defaults:

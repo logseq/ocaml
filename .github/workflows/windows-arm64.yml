@@ -3,6 +3,8 @@ name: Windows ARM64 build
 on:
   push:
     branches: [windows-arm64]
+    paths-ignore:
+      - '.github/workflows/windows-arm64-opam.yml'
   workflow_dispatch:
 
 defaults:

@@ -1,0 +1,52 @@
+name: msvs-detect probe
+
+# Cheap pre-validation of the MSVC environment detection that the opam
+# conf-msvcarm64 package relies on - finding out here costs 5 minutes,
+# finding out inside an opam switch build costs an hour.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-arm64]
+    paths:
+      - '.github/workflows/msvs-detect-probe.yml'
+
+defaults:
+  run:
+    shell: bash -eo pipefail -o igncr {0}
+
+jobs:
+  probe:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - name: Restore Cygwin package cache
+        uses: actions/cache/restore@v4
+        with:
+          path: C:\cygwin-packages
+          key: cygwin-packages-v1
+
+      - name: Install Cygwin
+        uses: cygwin/cygwin-install-action@v3
+        with:
+          packages: make,rsync,unzip,diffutils,patch,curl
+          install-dir: 'D:\cygwin'
+
+      - name: Save Cygwin package cache
+        uses: actions/cache/save@v4
+        with:
+          path: C:\cygwin-packages
+          key: cygwin-packages-v1
+
+      - name: Fetch msvs-tools and probe
+        run: |
+          cd /tmp
+          curl -fsSL -o msvs.tgz https://github.com/logseq/msvs-tools/archive/75957208356b2933c0762b3f578ac01abd9755cd.tar.gz
+          mkdir msvs && cd msvs && tar xzf ../msvs.tgz --strip-components=1
+          ls
+          echo "=== msvs-detect --arch=arm64 ==="
+          bash ./msvs-detect --arch=arm64 2>&1 | head -30
+          echo "rc=$?"
+          echo "=== msvs-opam arm64 simulation ==="
+          bash ./msvs-opam arm64 conf-msvcarm64 ./msvs-detect 2>&1 | head -20 || echo "msvs-opam rc=$?"
+          ls conf-msvcarm64.config* 2>/dev/null && cat conf-msvcarm64.config 2>/dev/null | head -15
