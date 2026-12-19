@@ -175,9 +175,9 @@ jobs:
           eval $(tools/msvs-promote-path)
           # The testsuite drives the in-tree compiler; ocamltest was built
           # with --enable-ocamltest. Serial subsets - no GNU parallel on cygwin.
-          make -C testsuite all-effects 2>&1 | tail -6
-          make -C testsuite all-callback 2>&1 | tail -6
-          make -C testsuite all-basic 2>&1 | tail -6
+          make -C testsuite all-effects 2>&1 | tail -10
+          make -C testsuite all-callback 2>&1 | tail -10
+          make -C testsuite all-basic 2>&1 | tail -10
 
       - name: Upload logs
         if: always()
