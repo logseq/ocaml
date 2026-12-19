@@ -76,22 +76,19 @@ jobs:
       - name: Post-failure VM experiments
         if: failure()
         run: |
-          ls boot/ocamlrun.exe 2>/dev/null || exit 0
-          echo "=== experiment 1: trivial bytecode ==="
-          echo 'let () = print_endline "vm works"' > e1.ml
-          ./ocamlc -custom e1.ml -o e1.exe 2>&1 | tail -2 && ./e1.exe 2>&1 | head -2 || echo "e1 compile/run failed"
-          echo "=== experiment 2: deep OCaml recursion (100k) ==="
+          ls byte/bin/flexlink.exe runtime/libcamlrun.lib 2>/dev/null || exit 0
+          eval $(tools/msvs-promote-path)
+          echo "=== experiment A: deep recursion via ocamlrun+bytecode ==="
           echo 'let rec f n = if n = 0 then 0 else 1 + f (n-1) let () = Printf.printf "%d\n" (f 100000)' > e2.ml
-          ./ocamlc -custom e2.ml -o e2.exe 2>&1 | tail -2 && ./e2.exe 2>&1 | head -3 || echo "e2 failed"
-          echo "=== experiment 3: shallow recursion (100) ==="
-          echo 'let rec f n = if n = 0 then 0 else 1 + f (n-1) let () = Printf.printf "%d\n" (f 100)' > e3.ml
-          ./ocamlc -custom e3.ml -o e3.exe 2>&1 | tail -2 && ./e3.exe 2>&1 | head -3 || echo "e3 failed"
-          echo "=== experiment 4: run boot flexlink with no args ==="
-          ./byte/bin/flexlink.exe 2>&1 | head -5 || echo "flexlink bare run rc=$?"
-          echo "=== experiment 5: flexlink with trivial obj ==="
-          printf 'int f(void){return 42;}\n' > trivial.c
-          clang-cl -c trivial.c -o trivial.obj 2>&1 | head -2
-          ./byte/bin/flexlink.exe -chain msvcarm64 -o trivial.dll trivial.obj 2>&1 | head -5 || echo "flexlink trivial failed"
+          ls ./ocamlc.opt ./ocamlc byte/bin/ocamlc* 2>/dev/null | head -3
+          echo "=== experiment B: EXACT failing command, verbose ==="
+          ./byte/bin/flexlink.exe -v -v -exe -chain msvcarm64 -merge-manifest -stack 33554432 -use-mt mt -link /ENTRY:wmainCRTStartup -o /tmp/testrun.exe runtime/prims.obj runtime/libcamlrun.lib ws2_32.lib ole32.lib uuid.lib advapi32.lib shell32.lib version.lib shlwapi.lib synchronization.lib 2>&1 | head -30 || echo "B rc=$?"
+          echo "=== experiment C: same but NO merge-manifest/use-mt ==="
+          ./byte/bin/flexlink.exe -exe -chain msvcarm64 -stack 33554432 -link /ENTRY:wmainCRTStartup -o /tmp/testrun.exe runtime/prims.obj runtime/libcamlrun.lib ws2_32.lib ole32.lib uuid.lib advapi32.lib shell32.lib version.lib shlwapi.lib synchronization.lib 2>&1 | head -10 || echo "C rc=$?"
+          echo "=== experiment D: prims.obj only ==="
+          ./byte/bin/flexlink.exe -exe -chain msvcarm64 -o /tmp/t.exe runtime/prims.obj 2>&1 | head -6 || echo "D rc=$?"
+          echo "=== experiment E: libcamlrun.lib only ==="
+          ./byte/bin/flexlink.exe -exe -chain msvcarm64 -o /tmp/t.exe runtime/libcamlrun.lib 2>&1 | head -6 || echo "E rc=$?"
 
       - name: Smoke test - native hello world
         if: success()
