@@ -90,7 +90,8 @@ jobs:
           export PATH="/cygdrive/c/ocaml-arm64/bin:$PATH"
           cd /tmp
           echo 'let () = print_endline "native arm64 works"' > smoke.ml
-          ocamlopt -o smoke.exe smoke.ml 2>&1 | tail -5 && ./smoke.exe
+          ocamlopt -o smoke.exe smoke.ml
+          ./smoke.exe
 
       - name: Post-failure VM experiments
         if: failure()
@@ -112,45 +113,58 @@ jobs:
       - name: Smoke test - native hello world
         if: success()
         run: |
+          eval $(tools/msvs-promote-path)
           export PATH="/cygdrive/c/ocaml-arm64/bin:$PATH"
+          set -e
           cd /tmp
           echo 'let () = print_endline "hello arm64"' > hello.ml
-          ocamlopt hello.ml -o hello.exe 2>&1 | tail -10 && ./hello.exe
+          ocamlopt hello.ml -o hello.exe
+          ./hello.exe
           cp hello.ml "hello copy.ml"
-          ocamlopt "hello copy.ml" -o "hello copy.exe" 2>&1 | tail -5 && "./hello copy.exe"
+          ocamlopt "hello copy.ml" -o "hello copy.exe"
+          "./hello copy.exe"
           ocamlopt -config | grep -E "^(architecture|system|cc|as|ranlib):" | head -8
 
       - name: Bytecode smoke
         if: success()
         run: |
+          eval $(tools/msvs-promote-path)
           export PATH="/cygdrive/c/ocaml-arm64/bin:$PATH"
+          set -e
           cd /tmp
           echo 'let () = print_endline "hello byte"' > hellob.ml
-          ocamlc hellob.ml -o hellob.exe 2>&1 | tail -5 && ./hellob.exe || echo "bytecode failed"
+          ocamlc hellob.ml -o hellob.exe
+          ./hellob.exe
 
       - name: ARM64 validation suite
         if: success()
         run: |
+          eval $(tools/msvs-promote-path)
           export PATH="/cygdrive/c/ocaml-arm64/bin:$PATH"
+          set -e
           cd /tmp
           cp "$GITHUB_WORKSPACE/tools/ci/arm64_validation_suite.ml" suite.ml
           echo "=== native validation ==="
-          ocamlopt -o suite_nat.exe suite.ml 2>&1 | tail -5 && ./suite_nat.exe
+          ocamlopt -o suite_nat.exe suite.ml
+          ./suite_nat.exe
           echo "=== bytecode validation ==="
-          ocamlc -o suite_byte.exe suite.ml 2>&1 | tail -5 && ./suite_byte.exe
+          ocamlc -o suite_byte.exe suite.ml
+          ./suite_byte.exe
 
       - name: Native dynlink (cmxs) validation
         if: success()
         run: |
+          eval $(tools/msvs-promote-path)
           export PATH="/cygdrive/c/ocaml-arm64/bin:$PATH"
+          set -e
           cd /tmp
           mkdir -p dltest && cd dltest
           cp "$GITHUB_WORKSPACE/tools/ci/dynlink-test/"*.ml .
           # host links Registry; plugin references it without embedding
-          ocamlfind ocamlopt -package dynlink -linkpkg -c registry.ml 2>/dev/null || ocamlopt -c registry.ml
+          ocamlopt -c registry.ml
           ocamlopt -c plugin.ml
-          ocamlopt -shared -o plugin.cmxs plugin.cmx 2>&1 | tail -3
-          ocamlopt -o host.exe -I +dynlink dynlink.cmxa registry.cmx dynlink_host.ml 2>&1 | tail -3
+          ocamlopt -shared -o plugin.cmxs plugin.cmx
+          ocamlopt -o host.exe -I +dynlink dynlink.cmxa registry.cmx dynlink_host.ml
           ./host.exe ./plugin.cmxs
 
       - name: Upload logs
