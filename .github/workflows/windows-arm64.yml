@@ -73,6 +73,26 @@ jobs:
           test -e runtime/libcamlrun.lib || tools/check-symbol-names runtime/*.a otherlibs/*/lib*.a
           runtime/ocamlrun ocamlc -config
 
+      - name: Post-failure VM experiments
+        if: failure()
+        run: |
+          ls boot/ocamlrun.exe 2>/dev/null || exit 0
+          echo "=== experiment 1: trivial bytecode ==="
+          echo 'let () = print_endline "vm works"' > e1.ml
+          ./ocamlc -custom e1.ml -o e1.exe 2>&1 | tail -2 && ./e1.exe 2>&1 | head -2 || echo "e1 compile/run failed"
+          echo "=== experiment 2: deep OCaml recursion (100k) ==="
+          echo 'let rec f n = if n = 0 then 0 else 1 + f (n-1) let () = Printf.printf "%d\n" (f 100000)' > e2.ml
+          ./ocamlc -custom e2.ml -o e2.exe 2>&1 | tail -2 && ./e2.exe 2>&1 | head -3 || echo "e2 failed"
+          echo "=== experiment 3: shallow recursion (100) ==="
+          echo 'let rec f n = if n = 0 then 0 else 1 + f (n-1) let () = Printf.printf "%d\n" (f 100)' > e3.ml
+          ./ocamlc -custom e3.ml -o e3.exe 2>&1 | tail -2 && ./e3.exe 2>&1 | head -3 || echo "e3 failed"
+          echo "=== experiment 4: run boot flexlink with no args ==="
+          ./byte/bin/flexlink.exe 2>&1 | head -5 || echo "flexlink bare run rc=$?"
+          echo "=== experiment 5: flexlink with trivial obj ==="
+          printf 'int f(void){return 42;}\n' > trivial.c
+          clang-cl -c trivial.c -o trivial.obj 2>&1 | head -2
+          ./byte/bin/flexlink.exe -chain msvcarm64 -o trivial.dll trivial.obj 2>&1 | head -5 || echo "flexlink trivial failed"
+
       - name: Smoke test - native hello world
         if: success()
         run: |
