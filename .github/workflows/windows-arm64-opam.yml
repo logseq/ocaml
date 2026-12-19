@@ -2,12 +2,19 @@ name: Windows ARM64 opam end-to-end
 
 # End-to-end validation of the opam packaging layer: install opam (x64
 # emulated), add the overlay, create a switch — which builds the compiler
-# from this very branch through the opam build path — and run smoke tests.
+# through the opam build path — and run smoke tests with it.
+# Deliberately does NOT use ilammy/msvc-dev-cmd: the point is to validate
+# that msvs-detect + ocaml-env-msvcarm64 set up the toolchain by themselves,
+# the way a real user's machine would.
 
 on:
   push:
     branches: [windows-arm64]
   workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash -eo pipefail -o igncr {0}
 
 jobs:
   opam-e2e:
@@ -19,29 +26,19 @@ jobs:
           submodules: false
 
       - name: Restore Cygwin package cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: C:\cygwin-packages
           key: cygwin-packages-v1
 
       - name: Install Cygwin
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if (!(Test-Path C:\cygwin-setup.exe)) {
-            Invoke-WebRequest -Uri https://cygwin.com/setup-x86_64.exe -OutFile C:\cygwin-setup.exe
-          }
-          $pkgargs = @()
-          if (Test-Path C:\cygwin-packages) { $pkgargs = @('-L', '-l', 'C:\cygwin-packages') }
-          & C:\cygwin-setup.exe -q -B -n -R C:\cygwin64 -s https://mirrors.kernel.org/sourceware/cygwin/ @pkgargs `
-            -P autoconf,make,gcc-core,git,patch,diffutils,tar,unzip,rsync,curl
-          if (!(Test-Path C:\cygwin-packages)) {
-            Copy-Item -Recurse -Force C:\cygwin64\packages C:\cygwin-packages -ErrorAction SilentlyContinue
-          }
-          echo "C:\cygwin64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        uses: cygwin/cygwin-install-action@v3
+        with:
+          packages: make,rsync,unzip,diffutils,patch,curl
+          install-dir: 'D:\cygwin'
 
       - name: Save Cygwin package cache
-        uses: actions/cache@v4
+        uses: actions/cache/save@v4
         with:
           path: C:\cygwin-packages
           key: cygwin-packages-v1
@@ -49,52 +46,44 @@ jobs:
       - name: Download opam
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri https://github.com/ocaml/opam/releases/download/2.6.1/opam-2.6.1-x86_64-windows.exe -OutFile C:\opam.exe
+          Invoke-WebRequest -Uri https://github.com/ocaml/opam/releases/download/2.6.1/opam-2.6.1-x86_64-windows.exe -OutFile D:\opam.exe
           echo "opam downloaded"
 
       - name: Initialize opam with overlay
-        shell: bash
         run: |
-          export PATH="/cygdrive/c/cygwin64/bin:$PATH"
-          cp /cygdrive/c/opam.exe /usr/local/bin/opam.exe 2>/dev/null || mkdir -p /usr/local/bin && cp /cygdrive/c/opam.exe /usr/local/bin/opam.exe
-          export OPAMROOT='C:\opamroot'
+          cp /cygdrive/d/opam.exe /usr/bin/opam.exe
+          export OPAMROOT='D:\opamroot'
           export OPAMYES=1
-          # bare init, no default switch
           opam init -a -y --bare --disable-sandboxing 2>&1 | tail -15
           opam repository add ocaml-arm64 https://github.com/logseq/opam-overlay.git --rank=1 2>&1 | tail -5
           opam repository list 2>&1 | head -8
 
       - name: Probe environment
-        shell: bash
         run: |
           echo "=== uname ==="
           uname -a
           echo "=== opam arch/os vars ==="
-          export OPAMROOT='C:\opamroot'
-          /usr/local/bin/opam.exe var arch os os-distribution 2>&1 | head -6 || true
-          echo "=== arm64 msvc toolchain present? ==="
-          ls "/cygdrive/c/Program Files/Microsoft Visual Studio/" 2>/dev/null | head -5
+          export OPAMROOT='D:\opamroot'
+          opam var arch 2>&1 | head -2 || true
+          opam var os 2>&1 | head -2 || true
+          opam var os-distribution 2>&1 | head -2 || true
 
       - name: Create arm64 switch (builds compiler via overlay)
-        shell: bash
         timeout-minutes: 90
         run: |
-          export OPAMROOT='C:\opamroot'
+          export OPAMROOT='D:\opamroot'
           export OPAMYES=1
-          /usr/local/bin/opam.exe option --global 'wrap-build-commands=[]' 2>&1 | tail -2
-          /usr/local/bin/opam.exe option --global 'wrap-install-commands=[]' 2>&1 | tail -2
-          /usr/local/bin/opam.exe switch create arm64 \
+          opam option --global 'wrap-build-commands=[]' 2>&1 | tail -1
+          opam option --global 'wrap-install-commands=[]' 2>&1 | tail -1
+          opam switch create arm64 \
             --packages=ocaml-base-compiler.5.5.2,arch-arm64,ocaml-env-msvcarm64 \
             2>&1 | tail -25
 
       - name: Validate switch compiler
-        shell: bash
         run: |
-          export OPAMROOT='C:\opamroot'
-          eval $(/usr/local/bin/opam.exe env --switch=arm64 2>/dev/null | tr -d '\r') 2>/dev/null || true
-          /usr/local/bin/opam.exe var --switch=arm64 2>&1 | grep -iE '^(arch|os)' | head -3 || true
-          OCAMLBIN="/cygdrive/c/opamroot/arm64/bin"
-          ls "$OCAMLBIN" 2>/dev/null | grep -E '^ocaml(opt|c)' | head -4
+          export OPAMROOT='D:\opamroot'
+          OCAMLBIN="/cygdrive/d/opamroot/arm64/bin"
+          ls "$OCAMLBIN" 2>/dev/null | grep -E '^ocaml' | head -5
           cd /tmp
           echo 'let () = print_endline "opam arm64 switch works"' > opi.ml
           "$OCAMLBIN/ocamlopt.exe" -o opi.exe opi.ml 2>&1 | tail -5 && ./opi.exe
