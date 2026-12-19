@@ -1,7 +1,7 @@
 #!/bin/bash
 # Diagnostic probe for MSVC detection on windows-11-arm runners.
 cd /tmp
-curl -fsSL -o msvs.tgz "https://github.com/logseq/msvs-tools/archive/c98cb8cfb5523bd9aaf7e9bc06e96545f2703ec0.tar.gz"
+curl -fsSL -o msvs.tgz "https://github.com/logseq/msvs-tools/archive/066acbb812e0f1b1fee49ffebe2d4dcb9e375dce.tar.gz"
 rm -rf msvs && mkdir msvs && cd msvs && tar xzf ../msvs.tgz --strip-components=1
 
 echo "=== 1. vswhere enumeration ==="

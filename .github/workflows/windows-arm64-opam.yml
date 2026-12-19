@@ -86,11 +86,16 @@ jobs:
       - name: Validate switch compiler
         run: |
           export OPAMROOT='D:\opamroot'
-          OCAMLBIN="/cygdrive/d/opamroot/arm64/bin"
-          ls "$OCAMLBIN" 2>/dev/null | grep -E '^ocaml' | head -5
+          export OPAMYES=1
+          ls /cygdrive/d/opamroot/arm64/bin 2>/dev/null | grep -E '^ocaml' | head -5
           cd /tmp
           echo 'let () = print_endline "opam arm64 switch works"' > opi.ml
-          "$OCAMLBIN/ocamlopt.exe" -o opi.exe opi.ml 2>&1 | tail -5 && ./opi.exe
+          # opam exec supplies the MSVC environment (PATH/INCLUDE/LIB) injected
+          # by ocaml-env-msvcarm64's setenv - required for the flexlink/link.exe
+          # invocation chain.
+          opam exec --switch=arm64 -- ocamlopt -o opi.exe opi.ml 2>&1 | tail -5
+          ./opi.exe
           cp "$GITHUB_WORKSPACE/tools/ci/arm64_validation_suite.ml" suite.ml
           echo "=== opam-switch native validation ==="
-          "$OCAMLBIN/ocamlopt.exe" -o opv.exe suite.ml 2>&1 | tail -5 && ./opv.exe
+          opam exec --switch=arm64 -- ocamlopt -o opv.exe suite.ml 2>&1 | tail -5
+          ./opv.exe
