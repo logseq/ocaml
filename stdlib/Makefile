@@ -116,7 +116,10 @@ else ifeq "$(TOOLCHAIN)" "msvc"
 # undocumented linker flag which removes the debug directory from the PE+ image.
 header.obj: OC_CFLAGS += /GS- /Os
 tmpheader.exe: OC_LDFLAGS += /NOCOFFGRPINFO /subsystem:console
-HEADERLIBS = kernel32.lib
+# clang-cl does not treat wcslen as an intrinsic on arm64 (unlike x64), so
+# the CRT import libraries must be linked explicitly for the wide-char
+# string functions used by header.c
+HEADERLIBS = kernel32.lib ucrt.lib vcruntime.lib
 else
 HEADERLIBS =
 endif
