@@ -10,6 +10,7 @@ on:
     branches: [windows-arm64]
     paths:
       - '.github/workflows/msvs-detect-probe.yml'
+      - 'tools/ci/msvs_probe.sh'
 
 defaults:
   run:
@@ -20,6 +21,8 @@ jobs:
     runs-on: windows-11-arm
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
+
       - name: Restore Cygwin package cache
         uses: actions/cache/restore@v4
         with:
@@ -38,51 +41,6 @@ jobs:
           path: C:\cygwin-packages
           key: cygwin-packages-v1
 
-      - name: Fetch msvs-tools and probe
+      - name: Run msvs detection probe
         run: |
-          cd /tmp
-          curl -fsSL -o msvs.tgz https://github.com/logseq/msvs-tools/archive/75957208356b2933c0762b3f578ac01abd9755cd.tar.gz
-          mkdir msvs && cd msvs && tar xzf ../msvs.tgz --strip-components=1
-
-          echo "=== 0. cygwin mount layout ==="
-          ls /cygdrive/ 2>&1 | head -3
-          echo "ProgramFiles(x86) env: $(printenv 'ProgramFiles(x86)' 2>&1)"
-
-          echo "=== 1. vswhere via PATH and fixed location ==="
-          command -v vswhere && echo "vswhere IS on PATH" || echo "vswhere NOT on PATH"
-          VSW="$(cygpath "$(printenv 'ProgramFiles(x86)')\Microsoft Visual Studio\Installer\vswhere.exe" 2>/dev/null)"
-          echo "fixed-location vswhere: $VSW"
-          ls -la "$VSW" 2>&1 | head -1
-          if [ -x "$VSW" ]; then
-            echo "--- vswhere output:"
-            "$VSW" -products '*' -property installationPath 2>&1 | head -4
-            "$VSW" -products '*' -property displayName 2>&1 | head -2
-          fi
-
-          echo "=== 2. VS tree on disk ==="
-          ls "/cygdrive/c/Program Files/Microsoft Visual Studio/" 2>&1 | head -4
-          ls "/cygdrive/c/Program Files (x86)/Microsoft Visual Studio/" 2>&1 | head -4
-
-          echo "=== 3. vcvarsall direct arm64 test ==="
-          VCVARS=$(find "/cygdrive/c/Program Files/Microsoft Visual Studio" "/cygdrive/c/Program Files (x86)/Microsoft Visual Studio" -maxdepth 4 -name "vcvarsall.bat" 2>/dev/null | head -1)
-          echo "vcvarsall: [$VCVARS]"
-          if [ -n "$VCVARS" ]; then
-            WVC=$(cygpath -w "$VCVARS")
-            cmd //c ""$WVC" arm64 >nul 2>&1 && echo VCVARS-OK && where cl && where link && echo LIB=%LIB%" 2>&1 | tr -d '\r' | head -6
-            echo "--- now arm64_x64 cross variant:"
-            cmd //c ""$WVC" arm64_x64 >nul 2>&1 && echo CROSS-OK && where cl" 2>&1 | tr -d '\r' | head -3
-          fi
-
-          echo "=== 4. msvs-detect --arch=arm64 -d2 (debug) ==="
-          bash ./msvs-detect -d2 --arch=arm64 > detect-out.txt 2> detect-err.txt
-          echo "rc=$?"
-          echo "--- stderr (debug) tail:"
-          tail -30 detect-err.txt
-          echo "--- stdout:"
-          cat detect-out.txt
-
-          echo "=== 5. x64 control ==="
-          bash ./msvs-detect --arch=x64 > x64-out.txt 2>/dev/null
-          echo "x64 rc=$?"
-          head -6 x64-out.txt
-        shell: bash -o igncr {0}
+          bash tools/ci/msvs_probe.sh 2>&1 | tail -80
