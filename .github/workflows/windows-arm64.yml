@@ -88,8 +88,8 @@ jobs:
           make install 2>&1 | tail -5
           echo "=== native compiler smoke test (installed, user-mode) ==="
           export PATH="/cygdrive/c/ocaml-arm64/bin:$PATH"
+          cd /tmp
           echo 'let () = print_endline "native arm64 works"' > smoke.ml
-          cd /tmp && cp $OLDPWD/smoke.ml . 2>/dev/null || cp /cygdrive/d/a/ocaml/ocaml/smoke.ml .
           ocamlopt -o smoke.exe smoke.ml 2>&1 | tail -5 && ./smoke.exe
 
       - name: Post-failure VM experiments
@@ -131,25 +131,10 @@ jobs:
       - name: ARM64 validation suite
         if: success()
         run: |
-          {
-            echo 'let test name f = try f (); Printf.printf "PASS: %s\n%!" name with e -> Printf.printf "FAIL: %s: %s\n%!" name (Printexc.to_string e)'
-            echo 'let rec deep n = if n = 0 then 0 else 1 + deep (n - 1)'
-            echo 'let rec infinite n = 1 + infinite (n + 1)'
-            echo 'let gc_stress () = let acc = ref [] in for i = 1 to 100000 do acc := (i, string_of_int i) :: !acc done; Gc.full_major (); List.length !acc'
-            echo 'type _ Effect.t += Ask : int -> int Effect.t'
-            echo 'let effects () = let open Effect.Deep in match_with (fun () -> 1 + Effect.perform (Ask 41)) () { retc = (fun x -> x); exnc = (fun e -> raise e); effc = (fun (type a) (e : a Effect.t) -> match e with Ask n -> Some (fun (k : (a, _) continuation) -> continue k n) | _ -> None) }'
-            echo 'let exn_test () = let rec thrower n = if n = 0 then raise (Invalid_argument "deep") else thrower (n-1) in try ignore (thrower 50); -1 with Invalid_argument _ -> 42'
-            echo 'let () ='
-            echo '  test "deep recursion 100k" (fun () -> assert (deep 100000 = 100000));'
-            echo '  test "gc stress" (fun () -> assert (gc_stress () = 100000));'
-            echo '  test "effects/fiber switch" (fun () -> assert (effects () = 42));'
-            echo '  test "deep exception" (fun () -> assert (exn_test () = 42));'
-            echo '  test "stack overflow raises via VEH" (fun () -> (try ignore (infinite 0); assert false with Stack_overflow -> ()));'
-            echo '  print_endline "ALL VALIDATION DONE"'
-          } > suite.ml
-          echo "=== native validation ==="
           export PATH="/cygdrive/c/ocaml-arm64/bin:$PATH"
-          cd /tmp && cp /cygdrive/d/a/ocaml/ocaml/suite.ml .
+          cd /tmp
+          cp "$GITHUB_WORKSPACE/tools/ci/arm64_validation_suite.ml" suite.ml
+          echo "=== native validation ==="
           ocamlopt -o suite_nat.exe suite.ml 2>&1 | tail -5 && ./suite_nat.exe
           echo "=== bytecode validation ==="
           ocamlc -o suite_byte.exe suite.ml 2>&1 | tail -5 && ./suite_byte.exe
