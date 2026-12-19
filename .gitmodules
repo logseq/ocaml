@@ -2,4 +2,4 @@
 	path = flexdll
 	url = https://github.com/logseq/flexdll.git
 	shallow = true
-	branch = msvcarm64
+	branch = msvcarm64-work
