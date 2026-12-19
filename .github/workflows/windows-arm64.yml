@@ -17,6 +17,15 @@ jobs:
         with:
           arch: arm64
 
+      - name: Toolchain PATH setup
+        shell: C:\msys64\usr\bin\bash.exe -l {0}
+        run: |
+          # Ensure LLVM and MSVC arm64 tools are reachable in all later steps
+          if [ -d "/c/Program Files/LLVM/bin" ]; then
+            echo "/c/Program Files/LLVM/bin" >> "$GITHUB_PATH"
+          fi
+          echo "=== PATH after setup ==="
+
       - name: Environment probe
         shell: C:\msys64\usr\bin\bash.exe -l {0}
         run: |
