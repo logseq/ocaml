@@ -43,6 +43,9 @@ depends: [
   "host-arch-unknown" {os != "win32" & arch != "arm32" & arch != "arm64" & arch != "ppc64" & arch != "riscv64" & arch != "s390x" & arch != "x86_32" & arch != "x86_64" & post}
 
   # Port selection (Windows)
+  # arm64 MSVC
+  (("arch-arm64" {os = "win32" & arch = "arm64"} &
+      ("system-msvc" & "winpthreads" & "ocaml-option-no-compression" {os = "win32"})) |
   # amd64 mingw-w64 / MSVC
   (("arch-x86_64" {build & os = "win32" & arch = "x86_64"} &
      (("system-mingw" {build} & "mingw-w64-shims" {os-distribution = "cygwin" & build}) |
@@ -73,6 +76,7 @@ build-env: [
 build: [
   [
     "./configure"
+    "--host=aarch64-pc-windows"  {system-msvc:installed & arch-arm64:installed}
     "--host=x86_64-pc-windows"  {system-msvc:installed & arch-x86_64:installed}
     "--host=x86_64-w64-mingw32" {os-distribution = "cygwin" & system-mingw:installed & arch-x86_64:installed}
     "--host=i686-pc-windows"    {system-msvc:installed & arch-x86_32:installed}
@@ -125,4 +129,12 @@ depopts: [
   "ocaml-option-address-sanitizer"
   "ocaml-option-static"
   "ocaml-option-tsan"
+]
+pin-depends: [
+  ["conf-msvcarm64.dev" "git+https://github.com/dra27/msvs-tools.git#windows-on-arm64"]
+  ["msvs-detect.0.8.0~dev" "git+https://github.com/dra27/msvs-tools.git#windows-on-arm64"]
+  ["arch-arm64.1" "git+https://github.com/dra27/msvs-tools.git#windows-on-arm64"]
+  ["ocaml-env-msvcarm64.1" "git+https://github.com/dra27/msvs-tools.git#windows-on-arm64"]
+  ["system-msvc.1" "git+https://github.com/dra27/msvs-tools.git#windows-on-arm64"]
+  ["flexdll.0.44" "git+https://github.com/dra27/flexdll.git#msvcarm64"]
 ]

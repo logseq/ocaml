@@ -334,7 +334,7 @@ let emit_load_symbol_addr dst s =
   if macosx then begin
     `	adrp	{emit_reg dst}, {emit_symbol s}@GOTPAGE\n`;
     `	ldr	{emit_reg dst}, [{emit_reg dst}, {emit_symbol s}@GOTPAGEOFF]\n`
-  end else if not !Clflags.dlcode then begin
+  end else if not !Clflags.dlcode || win64 then begin
     `	adrp	{emit_reg dst}, {emit_symbol s}\n`;
     `	add	{emit_reg dst}, {emit_reg dst}, #:lo12:{emit_symbol s}\n`
   end else begin

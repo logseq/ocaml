@@ -1,5 +1,5 @@
 [submodule "flexdll"]
 	path = flexdll
-	url = https://github.com/ocaml/flexdll.git
+	url = https://github.com/logseq/flexdll.git
 	shallow = true
-	branch = master
+	branch = msvcarm64

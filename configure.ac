@@ -165,7 +165,6 @@ AC_SUBST([CSCFLAGS])
 AC_SUBST([ac_tool_prefix])
 AC_SUBST([libext])
 AC_SUBST([S])
-AC_SUBST([runtime_asm_objects])
 AC_SUBST([SO])
 AC_SUBST([arch])
 AC_SUBST([arch_specific_SOURCES])
@@ -442,7 +441,11 @@ If your host is 64 bits, you can try with './configure CC="gcc -m64"' \
 
 AS_CASE([$target],
   [*-pc-windows],
-    [AS_IF([test -z "$CC"], [CC=cl])
+    [AS_IF([test -z "$CC"],
+      [AS_IF([test x"$target_cpu" = 'xaarch64'],
+        [CC=clang-cl
+        STRIP=llvm-strip],
+        [CC=cl])])
     ccomp_type=msvc
     S=asm
     SO=dll
@@ -462,7 +465,9 @@ AS_IF([test -n "$csc"],
     [*-w64-mingw32*|*-pc-windows],
       [CSC=csc
       CSCFLAGS="/nologo /nowarn:1668"
-      AS_CASE([$host_cpu], [i*86], [CSCFLAGS="$CSCFLAGS /platform:x86"])],
+      AS_CASE([$host_cpu],
+        [i*86], [CSCFLAGS="$CSCFLAGS /platform:x86"],
+        [aarch64], [CSCFLAGS="$CSCFLAGS /platform:arm64"])],
     [AC_MSG_WARN([Mono is not yet supported - C sharp tests disabled])])])
 
 # Environment-specific set-up
@@ -906,8 +911,9 @@ AS_CASE([$target],
       mkexe_via_cc_extra_cmd=' && $(call MERGEMANIFESTEXE,$(1))'
       libext=lib
       AR=""
-      AS_IF([test "$target_cpu" = "x86_64" ],
-        [machine="-machine:AMD64 "],
+      AS_CASE([$target_cpu],
+        [x86_64], [machine="-machine:AMD64 "],
+        [aarch64], [machine="-machine:ARM64 "],
         [machine=""])
       mklib="link -lib -nologo $machine /out:\$(1) \$(2)"
     ],
@@ -1213,6 +1219,9 @@ AS_CASE([$target],
     flexlink_flags='-merge-manifest -stack 16777216'],
   [x86_64-pc-windows],
     [flexdll_chain='msvc64'
+    flexlink_flags='-merge-manifest -stack 33554432'],
+  [aarch64-pc-windows],
+    [flexdll_chain='msvcarm64'
     flexlink_flags='-merge-manifest -stack 33554432'],
   [flexdll_chain=''])
 
@@ -1664,6 +1673,8 @@ AS_CASE([$target],
     [arch=i386; system=win32],
   [x86_64-pc-windows],
     [has_native_backend=yes; arch=amd64; system=win64],
+  [aarch64-pc-windows],
+    [has_native_backend=yes; arch=arm64; system=win64],
   [[powerpc64le*-*-linux*]],
     [has_native_backend=yes; arch=power; model=ppc64le; system=linux],
   [[powerpc64*-*-linux-musl*]],
@@ -1764,7 +1775,9 @@ native_cflags=''
 oc_native_cflags=''
 oc_native_cppflags="-DNATIVE_CODE\
  -DTARGET_${arch} -DMODEL_${model} -DSYS_${system}"
-AS_CASE([$ccomp_type],
+AS_CASE([$ccomp_type,$arch],
+  [msvc,arm64],
+    [runtime_asm_objects=${arch}.${OBJEXT}],
   [msvc],
     [runtime_asm_objects=${arch}nt.${OBJEXT}],
   [runtime_asm_objects=${arch}.${OBJEXT}])
@@ -1891,6 +1904,9 @@ AS_CASE([$as_target,$ocaml_cc_vendor],
     [default_as="ml64 -nologo -Cp -c -Fo"
     default_aspp="$default_as"
     as_is_cc=false],
+  [aarch64-pc-windows,*],
+    [default_as="clang -c"
+    default_aspp="$default_as"],
   [*-*-darwin*,clang-*],
     [default_as="$CC -c -Wno-trigraphs"
     default_aspp="$default_as"])
@@ -3026,7 +3042,8 @@ AS_IF([test x"$prefix" = "xNONE"],
     [i686-w64-mingw32*], [prefix='C:/ocamlmgw'],
     [x86_64-w64-mingw32*], [prefix='C:/ocamlmgw64'],
     [i686-pc-windows], [prefix='C:/ocamlms'],
-    [x86_64-pc-windows], [prefix='C:/ocamlms64'])])
+    [x86_64-pc-windows], [prefix='C:/ocamlms64'],
+    [aarch64-pc-windows], [prefix='C:/ocamlmsarm64'])])
 
 # Normalise $prefix, if necessary, on Windows. There are 9 variables to be
 # considered:

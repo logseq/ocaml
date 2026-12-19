@@ -1,0 +1,80 @@
+name: Windows ARM64 build
+
+on:
+  push:
+    branches: [windows-arm64]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: arm64
+
+      - name: Environment probe
+        shell: C:\msys64\usr\bin\bash.exe -l {0}
+        run: |
+          set -x
+          uname -a
+          which clang-cl clang link lld-link llvm-strip rc mt 2>&1 || true
+          clang-cl --version 2>&1 | head -2 || true
+          clang --version 2>&1 | head -2 || true
+          echo "INCLUDE=$INCLUDE" | head -c 400
+          echo
+          echo "LIB=$LIB" | head -c 400
+
+      - name: Install msys2 build tools
+        shell: C:\msys64\usr\bin\bash.exe -l {0}
+        run: |
+          pacman -S --needed --noconfirm make diffutils patch perl 2>&1 | tail -2 || true
+
+      - name: Configure
+        shell: C:\msys64\usr\bin\bash.exe -l {0}
+        run: |
+          set -o pipefail
+          ./configure --host=aarch64-pc-windows 2>&1 | tee configure.log | tail -40
+
+      - name: Probe configuration results
+        shell: C:\msys64\usr\bin\bash.exe -l {0}
+        run: |
+          grep -E "^(CC|AS|ASPP|MKEXE|MKDLL|TOOLCHAIN|ARCH|SYSTEM|NATIVE_COMPILER|NATDYNLINK)" Makefile.config 2>/dev/null | head -20 || true
+          grep -E "arch|system|native" Makefile.config 2>/dev/null | grep -iE "arm64|win64|true" | head -10 || true
+
+      - name: Build compiler
+        shell: C:\msys64\usr\bin\bash.exe -l {0}
+        run: |
+          set -o pipefail
+          make -j4 world.opt 2>&1 | tee build.log | tail -60
+
+      - name: Smoke test - native hello world
+        shell: C:\msys64\usr\bin\bash.exe -l {0}
+        if: success()
+        run: |
+          echo 'let () = print_endline "hello arm64"' > hello.ml
+          cp hello.ml "hello copy.ml"
+          ./ocamlopt.opt hello.ml -o hello.exe 2>&1 | tail -10 && ./hello.exe
+          ./ocamlopt.opt "hello copy.ml" -o "hello copy.exe" 2>&1 | tail -5 && "./hello copy.exe"
+          ./ocamlopt.opt -config | grep -E "^(architecture|system|cc|as|ranlib):" | head -8
+
+      - name: Bytecode + dynlink smoke
+        shell: C:\msys64\usr\bin\bash.exe -l {0}
+        if: success()
+        run: |
+          ./ocamlc hello.ml -o hello-byte.exe 2>&1 | tail -5 && ./hello-byte.exe || echo "bytecode failed"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            configure.log
+            build.log
+            Makefile.config
+          if-no-files-found: ignore

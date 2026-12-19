@@ -537,7 +537,7 @@ static void caml_reset_stack (void *faulting_address)
 }
 
 
-#ifndef _WIN64
+#if defined(_M_IX86)
 static LONG CALLBACK
     caml_stack_overflow_VEH (EXCEPTION_POINTERS* exn_info)
 {
@@ -567,7 +567,7 @@ static LONG CALLBACK
   return EXCEPTION_CONTINUE_SEARCH;
 }
 
-#else
+#elif defined(_M_X64)
 
 static LONG CALLBACK
     caml_stack_overflow_VEH (EXCEPTION_POINTERS* exn_info)
@@ -598,6 +598,47 @@ static LONG CALLBACK
 
   return EXCEPTION_CONTINUE_SEARCH;
 }
+
+#elif defined(_M_ARM64)
+
+/* In OCaml-generated ARM64 code, x26 caches the trap (exception handler)
+   pointer and x27 the minor heap allocation pointer; the copies in the
+   domain state are only refreshed when generated code re-enters the
+   runtime. Both must be written back before raising, since
+   caml_raise_exception reloads them from the domain state. */
+static LONG CALLBACK
+    caml_stack_overflow_VEH (EXCEPTION_POINTERS* exn_info)
+{
+  DWORD code   = exn_info->ExceptionRecord->ExceptionCode;
+  CONTEXT *ctx = exn_info->ContextRecord;
+
+  if (code == EXCEPTION_STACK_OVERFLOW &&
+      caml_find_code_fragment_by_pc((char *) (ctx->Pc)) != NULL)
+    {
+      uintnat faulting_address;
+      uintnat alt_sp;
+
+      /* grab the address that caused the fault */
+      faulting_address = exn_info->ExceptionRecord->ExceptionInformation[1];
+
+      /* refresh runtime parameters from registers */
+      Caml_state->young_ptr = (value *) ctx->X27;
+      Caml_state->exn_handler = (void *) ctx->X26;
+
+      /* call caml_reset_stack(faulting_address) using the alternate stack.
+         There is no shadow space on ARM64, but the stack pointer must stay
+         16-byte aligned. */
+      alt_sp = (uintnat) (win32_alt_stack + sizeof(win32_alt_stack) / sizeof(uintnat));
+      ctx->X0 = faulting_address;
+      ctx->Sp = (alt_sp & ~(uintnat) 15) - 16;
+      ctx->Pc = (uintnat) &caml_reset_stack;
+
+      return EXCEPTION_CONTINUE_EXECUTION;
+    }
+
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
 #endif /* _WIN64 */
 
 static PVOID caml_stack_overflow_handle;

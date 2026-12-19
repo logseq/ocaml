@@ -74,6 +74,12 @@
 #define CAMLSEP(x,y) caml_##x##$##y
 #define G(sym) _##sym
 #define L(lbl) L##lbl
+#elif defined(SYS_win64)
+/* The symbol separator on Windows is $ (matching generated code, which uses
+   linuxlike_mangling=false), and PE/COFF permits $ in symbol names */
+#define CAMLSEP(x,y) caml_##x##$##y
+#define G(sym) sym
+#define L(lbl) .L##lbl
 #else
 #define CAMLSEP(x,y) caml_##x##.##y
 #define G(sym) sym
@@ -87,7 +93,7 @@
         adrp        TMP2, G(\symb)@GOTPAGE
         ldr         \reg, [TMP2, G(\symb)@GOTPAGEOFF]
         .endm
-#elif defined(__PIC__)
+#elif defined(__PIC__) && !defined(SYS_win64)
 #define ADDRGLOBAL(reg,symb) \
         adrp    TMP2, :got:G(symb); \
         ldr     reg, [TMP2, #:got_lo12:G(symb)]
@@ -133,6 +139,22 @@ G(\name):
         .globl  G(\name)
 G(\name):
         .endm
+#define END_OBJECT(name)
+
+#elif defined(SYS_win64)
+
+#define FUNCTION(name) \
+        TEXT_SECTION(name); \
+        .align  2; \
+        .globl  G(name); \
+G(name):
+#define END_FUNCTION(name)
+
+#define OBJECT(name) \
+        .data; \
+        .align  3; \
+        .globl  G(name); \
+G(name):
 #define END_OBJECT(name)
 
 #else
