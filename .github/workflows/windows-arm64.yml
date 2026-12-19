@@ -63,15 +63,18 @@ jobs:
       - name: Build OCaml
         run: |
           eval $(tools/msvs-promote-path)
-          make -j4 2>&1 | tee build.log | tail -40 || failed=$?
+          make -j4 world.opt 2>&1 | tee build.log | tail -40 || failed=$?
           if ((failed)) ; then
             echo "::group::serial verbose rebuild"
-            make -j1 V=1 2>&1 | tail -80
+            make -j1 V=1 world.opt 2>&1 | tail -80
             echo '::endgroup::'
             exit $failed
           fi
           test -e runtime/libcamlrun.lib || tools/check-symbol-names runtime/*.a otherlibs/*/lib*.a
           runtime/ocamlrun ocamlc -config
+          echo "=== native compiler smoke test ==="
+          echo 'let () = print_endline "native arm64 works"' > smoke.ml
+          ./ocamlopt.opt -o smoke.exe smoke.ml 2>&1 | tail -3 && ./smoke.exe
 
       - name: Post-failure VM experiments
         if: failure()
@@ -80,7 +83,7 @@ jobs:
           eval $(tools/msvs-promote-path)
           echo "=== experiment A: deep recursion via ocamlrun+bytecode ==="
           echo 'let rec f n = if n = 0 then 0 else 1 + f (n-1) let () = Printf.printf "%d\n" (f 100000)' > e2.ml
-          ls ./ocamlc.opt ./ocamlc byte/bin/ocamlc* 2>/dev/null | head -3
+          ls ./ocamlc.opt ./ocamlc byte/bin/ocamlc* 2>/dev/null | head -3 || true
           echo "=== experiment B: EXACT failing command, verbose ==="
           ./byte/bin/flexlink.exe -v -v -exe -chain msvcarm64 -merge-manifest -stack 33554432 -use-mt mt -link /ENTRY:wmainCRTStartup -o /tmp/testrun.exe runtime/prims.obj runtime/libcamlrun.lib ws2_32.lib ole32.lib uuid.lib advapi32.lib shell32.lib version.lib shlwapi.lib synchronization.lib 2>&1 | head -30 || echo "B rc=$?"
           echo "=== experiment C: same but NO merge-manifest/use-mt ==="

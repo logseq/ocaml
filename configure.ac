@@ -306,6 +306,7 @@ AC_SUBST([native_runtime_id])
 AC_SUBST([suffixing])
 AC_SUBST([runtime_search])
 AC_SUBST([runtime_search_target])
+AC_SUBST([runtime_asm_objects])
 
 ## Generated files
 
@@ -1905,7 +1906,7 @@ AS_CASE([$as_target,$ocaml_cc_vendor],
     default_aspp="$default_as"
     as_is_cc=false],
   [aarch64-pc-windows,*],
-    [default_as="clang -c"
+    [default_as="clang --target=aarch64-pc-windows-msvc -c"
     default_aspp="$default_as"],
   [*-*-darwin*,clang-*],
     [default_as="$CC -c -Wno-trigraphs"

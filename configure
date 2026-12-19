@@ -722,6 +722,7 @@ build_os
 build_vendor
 build_cpu
 build
+runtime_asm_objects
 runtime_search_target
 runtime_search
 suffixing
@@ -3683,6 +3684,7 @@ LINEAR_MAGIC_NUMBER=Caml1999L037
 
 
  # TODO: rename this variable
+
 
 
 
@@ -19994,7 +19996,7 @@ esac ;; #(
     default_aspp="$default_as"
     as_is_cc=false ;; #(
   aarch64-pc-windows,*) :
-    default_as="clang -c"
+    default_as="clang --target=aarch64-pc-windows-msvc -c"
     default_aspp="$default_as" ;; #(
   *-*-darwin*,clang-*) :
     default_as="$CC -c -Wno-trigraphs"
