@@ -43,10 +43,33 @@ jobs:
           cd /tmp
           curl -fsSL -o msvs.tgz https://github.com/logseq/msvs-tools/archive/75957208356b2933c0762b3f578ac01abd9755cd.tar.gz
           mkdir msvs && cd msvs && tar xzf ../msvs.tgz --strip-components=1
-          ls
-          echo "=== msvs-detect --arch=arm64 ==="
-          bash ./msvs-detect --arch=arm64 2>&1 | head -30
-          echo "rc=$?"
-          echo "=== msvs-opam arm64 simulation ==="
-          bash ./msvs-opam arm64 conf-msvcarm64 ./msvs-detect 2>&1 | head -20 || echo "msvs-opam rc=$?"
-          ls conf-msvcarm64.config* 2>/dev/null && cat conf-msvcarm64.config 2>/dev/null | head -15
+
+          echo "=== 1. vswhere enumeration ==="
+          VSWHERE="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          ls -la "$VSWHERE" 2>&1 | head -2 || echo "vswhere NOT FOUND at installer location"
+          "$VSWHERE" 2>&1 | head -25 || echo "vswhere run failed rc=$?"
+
+          echo "=== 2. arm64 MSVC tools on disk ==="
+          for d in "/c/Program Files/Microsoft Visual Studio"/*/; do
+            echo "-- $d"
+            find "$d" -maxdepth 4 -name "vcvarsall.bat" 2>/dev/null | head -2
+          done
+          find "/c/Program Files/Microsoft Visual Studio" -maxdepth 8 -path "*HostArm64*" -name "cl.exe" 2>/dev/null | head -4
+          find "/c/Program Files/Microsoft Visual Studio" -maxdepth 8 -path "*arm64*" -name "link.exe" 2>/dev/null | head -4
+
+          echo "=== 3. vcvarsall arm64 direct test ==="
+          VCVARS=$(find "/c/Program Files/Microsoft Visual Studio" -maxdepth 4 -name "vcvarsall.bat" 2>/dev/null | head -1)
+          echo "vcvarsall: $VCVARS"
+          if [ -n "$VCVARS" ]; then
+            WVC=$(cygpath -w "$VCVARS")
+            cmd //c ""$WVC" arm64 && echo MARKER && echo PATH=!PATH! && echo LIB=!LIB! && echo INCLUDE=!INCLUDE!" 2>&1 | tr -d '\r' | sed -n '/MARKER/,$p' | head -8
+          fi
+
+          echo "=== 4. msvs-detect --arch=arm64 debug output ==="
+          bash ./msvs-detect -d=2 --arch=arm64 2>&1 | tail -40
+          echo "msvs-detect rc=$?"
+
+          echo "=== 5. msvs-detect --arch=x64 control test ==="
+          bash ./msvs-detect --arch=x64 2>&1 | head -8
+          echo "x64 rc=$?"
+        shell: bash -o igncr {0}
